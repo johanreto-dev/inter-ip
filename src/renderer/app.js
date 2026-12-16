@@ -484,6 +484,7 @@
 
         <div class="section"><h4>Archivos</h4>
           <div class="btn-row" style="margin-top:0">
+            <button class="btn btn-sm" type="button" id="sEditHosts">${S.platform === 'win32' ? 'Editar hosts en el Bloc de notas' : 'Abrir hosts en el editor'}</button>
             <button class="btn btn-sm" type="button" id="sHosts">Mostrar archivo hosts</button>
             <button class="btn btn-sm" type="button" id="sBackups">Abrir respaldos</button>
           </div>
@@ -537,6 +538,10 @@
         if (!ok) return;
         await call(window.api.rollback);
         toast('Reiniciando con la versión anterior…', 'info', 6000);
+      } else if (t.id === 'sEditHosts') {
+        const r = await window.api.editHosts();
+        if (r && r.ok === false) toast(r.error.message, 'error', 5000);
+        else if (r && r.readOnly) toast('Se abrió solo para leer. Para cambiarlo usa la lista de kits.', 'info', 5000);
       } else if (t.id === 'sHosts') { await window.api.openHosts(); }
       else if (t.id === 'sBackups') { await window.api.openBackups(); }
     } catch (err) { showError(err); try { await refresh(); } catch (_) { /* nada */ } }

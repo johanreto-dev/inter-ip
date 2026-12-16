@@ -55,6 +55,36 @@ async function canWriteDirect() {
   try { await fsp.access(hostsPath(), fs.constants.W_OK); return true; } catch (e) { return false; }
 }
 
+/**
+ * Comando para abrir el hosts en el Bloc de notas (Windows).
+ * Como administrador: se abre directo y hereda los permisos. Si no: PowerShell lo abre pidiendo permiso (UAC).
+ */
+function notepadCommand(file, isAdmin) {
+  if (isAdmin) return { cmd: 'notepad.exe', args: [file], elevate: false };
+  const quoted = String(file).replace(/'/g, "''");
+  return {
+    cmd: 'powershell.exe',
+    args: ['-NoProfile', '-NonInteractive', '-Command', `Start-Process -FilePath notepad.exe -ArgumentList '"${quoted}"' -Verb RunAs`],
+    elevate: true,
+  };
+}
+
+/** Abre el hosts en el Bloc de notas como administrador. Devuelve { pid } si lo lanzó directamente. */
+async function openHostsInNotepad() {
+  const direct = await canWriteDirect();
+  const c = notepadCommand(hostsPath(), direct);
+  if (!c.elevate) {
+    const { spawn } = require('child_process');
+    const child = spawn(c.cmd, c.args, { detached: true, stdio: 'ignore', windowsHide: false });
+    child.unref();
+    return { pid: child.pid };
+  }
+  try { await run(c.cmd, c.args); } catch (e) {
+    throw new AppError('CANCELLED', 'No se abrió el Bloc de notas: se canceló el permiso de administrador.');
+  }
+  return {};
+}
+
 // ---------------------------------------------------------------- Respaldos
 
 async function backup(backupDir) {
@@ -137,4 +167,4 @@ async function writeHosts(text, { backupDir } = {}) {
   await flushDnsBestEffort();
 }
 
-module.exports = { AppError, hostsPath, readHosts, writeHosts, canWriteDirect };
+module.exports = { AppError, hostsPath, readHosts, writeHosts, canWriteDirect, notepadCommand, openHostsInNotepad };

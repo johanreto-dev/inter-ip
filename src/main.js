@@ -169,6 +169,13 @@ handle('update:shellPage', async () => { shell.openExternal(config.installersPag
 
 // Abre el portal en el navegador predeterminado. La dirección es fija (no viene de la pantalla).
 handle('app:openPortal', async () => { await shell.openExternal(config.portalUrl); return { ok: true }; });
+// Windows: Bloc de notas como administrador. Mac/Linux: el editor predeterminado (solo lectura, editar el hosts allí pide sudo).
+handle('app:editHosts', async () => {
+  if (process.platform === 'win32') { await system.openHostsInNotepad(); return { ok: true }; }
+  const err = await shell.openPath(system.hostsPath());
+  if (err) throw new Error(`No se pudo abrir el archivo: ${err}`);
+  return { ok: true, readOnly: true };
+});
 handle('app:openHosts', async () => { shell.showItemInFolder(system.hostsPath()); return { ok: true }; });
 handle('app:openBackups', async () => {
   require('fs').mkdirSync(backupDir, { recursive: true });

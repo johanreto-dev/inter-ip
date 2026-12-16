@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   restart: call('update:restart'),
   openShellPage: call('update:shellPage'),
   openHosts: call('app:openHosts'),
+  editHosts: call('app:editHosts'),
   openPortal: call('app:openPortal'),
   openBackups: call('app:openBackups'),
   copy: call('app:copy'),
