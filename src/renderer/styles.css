@@ -63,6 +63,8 @@
 :root[data-theme="dark"] .logo { background: #2a3a5c; box-shadow: none; }
 :root[data-theme="dark"] .btn-primary { background: #3d6fd6; color: #fff; box-shadow: none; }
 :root[data-theme="dark"] .btn-primary:hover { background: #4a7ce3; }
+:root[data-theme="dark"] .btn-portal { background: #6d5bd0; color: #fff; box-shadow: none; }
+:root[data-theme="dark"] .btn-portal:hover { background: #7b6adf; }
 :root[data-theme="dark"] .pill-update { background: #3d6fd6; box-shadow: none; }
 :root[data-theme="dark"] .progress > i { background: #4a7ce3; }
 :root[data-theme="dark"] .status-card.connected { background: var(--green-soft); }
@@ -182,6 +184,10 @@ button { cursor: pointer; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn-primary { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 6px 14px -6px var(--accent); }
 .btn-primary:hover { background: var(--accent-hover); }
+/* Acceso al portal (u.com): morado, para distinguirlo de "Nuevo kit" */
+.btn-portal { background: #7c3aed; border-color: transparent; color: #fff; box-shadow: 0 6px 14px -6px #7c3aed; }
+.btn-portal:hover { background: #6d28d9; }
+.btn-portal:focus-visible { outline-color: #a78bfa; }
 .btn-danger { background: var(--red); border-color: transparent; color: #fff; }
 .btn-danger:hover { background: #b91c1c; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--text-2); }

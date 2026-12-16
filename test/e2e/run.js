@@ -235,6 +235,10 @@ test('el botón de la nube abre u.com en el navegador predeterminado', async () 
     await page.waitForTimeout(300);
     assert.deepEqual(await t.app.evaluate(() => global.__opened), ['http://u.com']);
     await shot(page, '18-boton-nube');
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await shot(page, '18b-boton-nube-oscuro');
+    await page.setViewportSize({ width: 560, height: 700 });
+    await shot(page, '18c-boton-nube-angosta');
   } finally { await t.close(); }
 });
 
