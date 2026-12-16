@@ -50,6 +50,8 @@ async function launch({ hosts = SAMPLE_HOSTS, userData, env = {}, scheme = 'ligh
       INTERIP_USERDATA: userData,
       INTERIP_E2E: '1',
       INTERIP_NO_RELAUNCH: '1',
+      // sin tocar la red: solo "CRFA Antioquia" (100.87.206.84) responde, en 18 ms
+      INTERIP_PROBE_FAKE: '{"100.87.206.84": 18}',
     }, env),
     colorScheme: scheme,
   });

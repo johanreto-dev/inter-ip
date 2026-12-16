@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   addKit: call('kit:add'),
   updateKit: call('kit:update'),
   removeKit: call('kit:remove'),
+  probe: call('probe:run'),
   setSettings: call('settings:set'),
   checkUpdate: call('update:check'),
   applyUpdate: call('update:apply'),

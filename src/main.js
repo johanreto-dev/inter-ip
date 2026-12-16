@@ -7,6 +7,7 @@ const hosts = require('./core/hosts');
 const system = require('./core/system');
 const { createSettings } = require('./core/settings');
 const { createUpdater, UpdateError } = require('./core/updater');
+const probe = require('./core/probe');
 const config = require('./config');
 const VERSION = require('./version.json').version;
 
@@ -144,6 +145,29 @@ handle('kit:add', ({ name, ip, domains, activate }) =>
   mutate((t) => hosts.addKit(t, { name, ip, domains }, { activate: !!activate, exclusive: settings.get().exclusive })));
 handle('kit:update', ({ oldName, name, ip, domains }) => mutate((t) => hosts.updateKit(t, oldName, { name, ip, domains })));
 handle('kit:remove', ({ name }) => mutate((t) => hosts.removeKit(t, name)));
+
+// Comprueba qué kits responden. Solo usa las IP del hosts (la pantalla no puede pedir otras).
+let probing = null;
+async function runProbe() {
+  const text = await system.readHosts();
+  const ips = hosts.parseKits(text).map((k) => k.ip);
+  const fake = process.env.INTERIP_PROBE_FAKE;     // pruebas: {"100.1.1.1": 12} => responde en 12 ms; ausente => sin respuesta
+  let results; let vpn;
+  if (fake) {
+    const map = JSON.parse(fake);
+    results = {};
+    for (const ip of new Set(ips)) results[ip] = map[ip] != null ? { up: true, ms: map[ip], via: 'tcp/443' } : { up: false, ms: null, via: null };
+    vpn = { connected: process.env.INTERIP_PROBE_VPN !== '0', via: [] };
+  } else {
+    vpn = probe.detectVpn();
+    results = await probe.probeAll(ips);
+  }
+  return { ok: true, at: new Date().toISOString(), vpn, results };
+}
+handle('probe:run', async () => {
+  if (!probing) probing = runProbe().finally(() => { probing = null; });
+  return probing;
+});
 
 handle('settings:set', async (patch) => {
   const before = settings.get();

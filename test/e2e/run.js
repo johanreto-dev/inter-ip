@@ -242,6 +242,49 @@ test('el botón de la nube abre u.com en el navegador predeterminado', async () 
   } finally { await t.close(); }
 });
 
+test('muestra qué kits están encendidos, filtra, avisa si no hay VPN y se puede apagar', async () => {
+  const t = await launch();
+  try {
+    const { page } = t;
+    const dot = (n) => card(page, n).locator('.live');
+    await page.waitForFunction(() => document.querySelector('.kit[data-name="CRFA Antioquia"] .live')?.dataset.state === 'up');
+    assert.equal(await dot('CRFA Nueva Esperanza').getAttribute('data-state'), 'down');
+    assert.match(await card(page, 'CRFA Antioquia').locator('.kit-meta').innerText(), /responde \(18 ms\)/);
+    assert.match(await card(page, 'CRFA Nueva Esperanza').locator('.kit-meta').innerText(), /sin respuesta/);
+    assert.match(await page.locator('#kitCount').innerText(), /2 kits · 1 encendido$/);
+    assert.equal(await page.locator('#vpnBanner').isVisible(), false);
+    await shot(page, '19-encendidos');
+    // filtro "Solo encendidos"
+    await page.click('#btnOnline');
+    assert.equal(await card(page, 'CRFA Nueva Esperanza').isVisible(), false);
+    assert.equal(await card(page, 'CRFA Antioquia').isVisible(), true);
+    assert.match(await page.locator('#kitCount').innerText(), /1 de 2/);
+    await shot(page, '19b-solo-encendidos');
+    await page.click('#btnOnline');
+    assert.equal(await card(page, 'CRFA Nueva Esperanza').isVisible(), true);
+    // "Revisar ahora"
+    await page.click('#btnProbe');
+    await page.waitForFunction(() => !document.querySelector('#btnProbe').classList.contains('spin'));
+    assert.equal(await dot('CRFA Antioquia').getAttribute('data-state'), 'up');
+    // apagar la función en Ajustes oculta puntos y botones
+    await page.click('#btnSettings');
+    await page.click('#sStatus');
+    await page.waitForFunction(() => document.querySelector('#sStatus')?.getAttribute('aria-checked') === 'false');
+    await page.click('.modal [data-close]');
+    assert.equal(await dot('CRFA Antioquia').isVisible(), false);
+    assert.equal(await page.locator('#btnOnline').isVisible(), false);
+    assert.doesNotMatch(await page.locator('#kitCount').innerText(), /encendido/);
+  } finally { await t.close(); }
+
+  // nada responde y no hay VPN: avisa en vez de marcar todo como caído sin explicación
+  const n = await launch({ env: { INTERIP_PROBE_FAKE: '{}', INTERIP_PROBE_VPN: '0' } });
+  try {
+    await n.page.waitForSelector('#vpnBanner:not([hidden])');
+    assert.match(await n.page.locator('#vpnBanner').innerText(), /No estás conectado a la VPN/);
+    await shot(n.page, '19c-sin-vpn');
+  } finally { await n.close(); }
+});
+
 test('sin kits muestra la pantalla de bienvenida y permite crear el primero', async () => {
   // hosts sin kits propios; el bloque de Docker no debe confundirse con un kit
   const t = await launch({ hosts: '# Added by Docker Desktop\n192.168.65.2 host.docker.internal\n# End of section\n127.0.0.1 localhost\n' });

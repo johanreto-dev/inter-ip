@@ -158,11 +158,11 @@ button { cursor: pointer; }
 
 /* Barra de herramientas */
 .toolbar { display: flex; align-items: center; gap: 14px; margin-top: 26px; margin-bottom: 14px; }
-.toolbar-title { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+.toolbar-title { display: flex; align-items: baseline; gap: 10px; margin-right: auto; white-space: nowrap; }
 .toolbar-title h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
 .count { color: var(--muted); font-size: 13px; }
 .search {
-  display: flex; align-items: center; gap: 8px; width: 300px; max-width: 40%; padding: 0 10px 0 12px; height: 38px;
+  display: flex; align-items: center; gap: 8px; flex: 0 1 300px; min-width: 140px; padding: 0 10px 0 12px; height: 38px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--muted);
   transition: border-color .15s, box-shadow .15s;
 }
@@ -177,7 +177,7 @@ button { cursor: pointer; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px;
   border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
-  font-weight: 600; font-size: 13.5px; transition: background .15s, border-color .15s, box-shadow .15s, transform .05s;
+  font-weight: 600; font-size: 13.5px; white-space: nowrap; transition: background .15s, border-color .15s, box-shadow .15s, transform .05s;
 }
 .btn:hover { background: var(--surface-2); }
 .btn:active { transform: translateY(1px); }
@@ -193,6 +193,19 @@ button { cursor: pointer; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--text-2); }
 .btn-ghost:hover { background: var(--surface-2); }
 .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
+
+/* Estado en vivo de cada kit (¿responde?) */
+.live { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); position: relative; }
+.live[data-state="up"] { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 22%, transparent); }
+.live[data-state="down"] { background: transparent; border: 2px solid var(--muted); opacity: .7; }
+.live[data-state="unknown"] { opacity: .45; }
+.live[data-state="checking"] { background: var(--amber); animation: blink 1s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+.btn-filter { gap: 7px; }
+.btn-filter .live { width: 8px; height: 8px; box-shadow: none; }
+.btn-filter[aria-pressed="true"] { background: var(--green-soft); border-color: var(--green-border); color: var(--green-strong); }
+#btnProbe.spin svg { animation: spin .8s linear infinite; }
+.kit.offline .kit-name { color: var(--text-2); }
 
 /* Avisos */
 .banner {

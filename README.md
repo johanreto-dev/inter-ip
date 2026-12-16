@@ -147,3 +147,7 @@ tools/release.js             construye y firma una actualización
 - **Mac: "la app está dañada"** → `xattr -cr /Applications/Inter-IP.app`.
 - **Linux: no sale la ventana de contraseña** → instala `polkit` (`sudo apt install policykit-1`).
 - **"Actualizaciones aún no configuradas"** → falta el paso 2 de *Configuración inicial*.
+
+## Kits encendidos
+
+Cada kit muestra un punto de estado: verde si la IP responde (puerto 443/80 o ping), hueco si no. Arriba aparece el resumen ("18 kits · 12 encendidos"), el filtro **Encendidos** y el botón de revisar ahora. Se actualiza solo cada 45 s con la ventana a la vista. Si no hay VPN (Tailscale/OpenVPN) avisa en vez de marcar todo como caído. Se puede apagar en Ajustes › General.

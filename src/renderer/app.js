@@ -31,6 +31,9 @@
   const open = new Set();             // kits con los dominios desplegados
   let settingsModal = null;
   let updateModal = null;
+  let probeData = null;               // último sondeo: { at, vpn, results: { ip: { up, ms } } }
+  let probing = false;
+  let onlyOnline = false;
 
   // ------------------------------------------------------------ Llamadas al programa principal
   async function call(fn, arg) {
@@ -124,7 +127,7 @@
     const main = active[0];
     const title = active.length === 1 ? esc(main.name) : `${active.length} kits activos`;
     const sub = active.length === 1
-      ? `<span class="mono">${esc(main.ip)}</span> · ${plural(domainList(main).length, 'dominio', 'dominios')}`
+      ? `<span class="mono">${esc(main.ip)}</span> · ${plural(domainList(main).length, 'dominio', 'dominios')}${liveText(main)}`
       : esc(active.map((k) => k.name).join(', '));
     card.className = 'status-card connected';
     card.innerHTML = `
@@ -141,11 +144,27 @@
   const domainList = (k) => k.domains.join(' ').split(/\s+/).filter(Boolean);
   const cardSig = (k) => `${k.name}|${k.ip}|${k.domains.join('\n')}`;
 
+  // ¿Responde el kit? 'up' | 'down' | 'checking' | 'unknown' | null (comprobación apagada)
+  function liveOf(k) {
+    if (!S.settings.statusCheck) return null;
+    const r = probeData && probeData.results[k.ip];
+    if (r) return r.up ? 'up' : 'down';
+    return probing ? 'checking' : 'unknown';
+  }
+  function liveText(k) {
+    const st = liveOf(k);
+    if (st === 'up') { const r = probeData.results[k.ip]; return ` · responde${r.ms ? ` (${r.ms} ms)` : ''}`; }
+    if (st === 'down') return ' · sin respuesta';
+    return '';
+  }
+  const onlineCount = () => (probeData ? S.kits.filter((k) => liveOf(k) === 'up').length : 0);
+
   function cardHtml(k) {
     return `
       <li class="kit" data-name="${esc(k.name)}">
         <div class="kit-row" data-action="expand">
           <button class="switch" type="button" role="switch" data-action="toggle" aria-checked="${k.active}" aria-label="Conectar a ${esc(k.name)}"></button>
+          <span class="live" data-state="unknown" hidden></span>
           <div class="kit-main"><div class="kit-name">${esc(k.name)}</div><div class="kit-meta"></div></div>
           <span class="badge" hidden>ACTIVO</span>
           <span class="kit-ip">${esc(k.ip)}</span>
@@ -166,7 +185,13 @@
     const sw = $('.switch', li);
     sw.setAttribute('aria-checked', String(k.active));
     $('.badge', li).hidden = !k.active;
-    $('.kit-meta', li).textContent = `${plural(domainList(k).length, 'dominio', 'dominios')}${k.active ? ' · conectado' : ''}${k.unnamed ? ' · sin nombre en el hosts (edítalo para nombrarlo)' : ''}`;
+    const st = liveOf(k);
+    const dot = $('.live', li);
+    dot.hidden = st === null;
+    dot.dataset.state = st || 'unknown';
+    dot.title = { up: 'Encendido: responde', down: 'Sin respuesta', checking: 'Comprobando…', unknown: 'Sin comprobar' }[st] || '';
+    li.classList.toggle('offline', st === 'down');
+    $('.kit-meta', li).textContent = `${plural(domainList(k).length, 'dominio', 'dominios')}${liveText(k)}${k.active ? ' · conectado' : ''}${k.unnamed ? ' · sin nombre en el hosts (edítalo para nombrarlo)' : ''}`;
     if (li.dataset.sig !== cardSig(k)) {
       li.dataset.sig = cardSig(k);
       $('.kit-name', li).textContent = k.name;
@@ -199,12 +224,52 @@
     let shown = 0;
     for (const li of $('#kitList').children) {
       const k = S.kits.find((x) => x.name === li.dataset.name);
-      const hit = !q || (k && (k.name.toLowerCase().includes(q) || k.ip.includes(q) || k.domains.some((d) => d.toLowerCase().includes(q))));
+      const hit = (!q || (k && (k.name.toLowerCase().includes(q) || k.ip.includes(q) || k.domains.some((d) => d.toLowerCase().includes(q)))))
+        && (!onlyOnline || (k && liveOf(k) === 'up'));
       li.hidden = !hit;
       if (hit) shown++;
     }
     $('#noResults').hidden = !(S.kits.length > 0 && shown === 0);
-    $('#kitCount').textContent = q && S.kits.length ? `${shown} de ${S.kits.length}` : plural(S.kits.length, 'kit', 'kits');
+    const base = (q || onlyOnline) && S.kits.length ? `${shown} de ${S.kits.length}` : plural(S.kits.length, 'kit', 'kits');
+    const up = onlineCount();
+    $('#kitCount').textContent = probeData && S.settings.statusCheck && S.kits.length ? `${base} · ${plural(up, 'encendido', 'encendidos')}` : base;
+  }
+
+  // Aviso cuando no hay VPN o nada responde, y botones de comprobación
+  function renderProbeUi() {
+    const on = !!S.settings.statusCheck;
+    $('#btnOnline').hidden = !on;
+    $('#btnProbe').hidden = !on;
+    $('#btnProbe').classList.toggle('spin', probing);
+    $('#btnOnline').setAttribute('aria-pressed', String(onlyOnline && on));
+    const b = $('#vpnBanner');
+    const none = on && probeData && S.kits.length > 0 && onlineCount() === 0;
+    if (!none) { b.hidden = true; return; }
+    b.hidden = false;
+    const info = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
+    b.innerHTML = probeData.vpn.connected
+      ? `${info}<div><strong>Ningún kit responde ahora.</strong> Puede que estén apagados o que tu conexión aún no los alcance.</div>`
+      : `${info}<div><strong>No estás conectado a la VPN.</strong> Por eso ningún kit responde. Conéctate con Tailscale u OpenVPN y se revisará solo.</div>`;
+  }
+
+  // Revisa qué kits responden (las IP las lee el programa principal del hosts)
+  async function runProbe(manual) {
+    if (probing || !S || !S.settings.statusCheck || S.kits.length === 0) return;
+    probing = true; renderList(); renderProbeUi();
+    try {
+      const r = await window.api.probe();
+      if (r && r.ok) probeData = r;
+      else if (manual) toast('No se pudo comprobar los kits.', 'error');
+    } catch (e) { if (manual) toast('No se pudo comprobar los kits.', 'error'); }
+    probing = false;
+    if (S) { renderList(); renderStatus(); renderProbeUi(); }
+    if (manual && probeData) toast(`${plural(onlineCount(), 'kit encendido', 'kits encendidos')} de ${S.kits.length}`, 'info', 2600);
+  }
+
+  // Si aparece una IP nueva (kit agregado o editado), se comprueba sin esperar
+  function maybeProbe() {
+    if (!S || probing || !S.settings.statusCheck) return;
+    if (!probeData || S.kits.some((k) => !probeData.results[k.ip])) runProbe(false);
   }
 
   function renderBanner() {
@@ -250,7 +315,7 @@
 
   function renderAll() {
     applyTheme();
-    renderStatus(); renderList(); renderBanner(); renderFooter(); renderUpdatePill();
+    renderStatus(); renderList(); renderBanner(); renderFooter(); renderUpdatePill(); renderProbeUi();
   }
 
   function setBusy(v) {
@@ -265,12 +330,14 @@
     S = r.state; update = S.update;
     renderAll();
     renderSettingsIfOpen();
+    maybeProbe();
   }
 
   function applyState(state) {
     S = state; update = S.update;
     renderAll();
     renderSettingsIfOpen();
+    maybeProbe();
   }
 
   // ------------------------------------------------------------ Acciones sobre los kits
@@ -462,6 +529,8 @@
         <div class="section"><h4>General</h4>
           <div class="row"><div class="row-text"><strong>Un solo kit a la vez</strong><span>Al conectar un kit, los demás se desactivan solos.</span></div>
             <button class="switch" type="button" role="switch" id="sExclusive" aria-checked="${st.exclusive}" aria-label="Un solo kit a la vez"></button></div>
+          <div class="row"><div class="row-text"><strong>Mostrar qué kits están encendidos</strong><span>Comprueba cada kit con la VPN conectada y marca los que responden.</span></div>
+            <button class="switch" type="button" role="switch" id="sStatus" aria-checked="${st.statusCheck !== false}" aria-label="Mostrar qué kits están encendidos"></button></div>
           <div class="row"><div class="row-text"><strong>Apariencia</strong><span>Claro, oscuro o el del sistema.</span></div>
             <div class="segmented">${seg('theme', 'auto', 'Auto', st.theme)}${seg('theme', 'light', 'Claro', st.theme)}${seg('theme', 'dark', 'Oscuro', st.theme)}</div></div>
         </div>
@@ -515,6 +584,12 @@
       if (t.id === 'sExclusive') {
         const r = await call(window.api.setSettings, { exclusive: t.getAttribute('aria-checked') !== 'true' });
         S.settings = r.settings; renderSettingsIfOpen();
+      } else if (t.id === 'sStatus') {
+        const r = await call(window.api.setSettings, { statusCheck: t.getAttribute('aria-checked') !== 'true' });
+        S.settings = r.settings;
+        if (!S.settings.statusCheck) onlyOnline = false;
+        renderAll(); renderSettingsIfOpen();
+        if (S.settings.statusCheck) runProbe(false);
       } else if (t.dataset.set) {
         const r = await call(window.api.setSettings, { [t.dataset.set]: t.dataset.value });
         S.settings = r.settings; update = r.update; renderAll();
@@ -580,6 +655,12 @@
     const r = await window.api.openPortal();
     if (r && r.ok === false) toast('No se pudo abrir el navegador.', 'error');
   });
+  $('#btnProbe').addEventListener('click', () => runProbe(true));
+  $('#btnOnline').addEventListener('click', () => {
+    onlyOnline = !onlyOnline;
+    renderProbeUi(); applyFilter();
+    if (onlyOnline && !probeData) runProbe(false);
+  });
   $('#updatePill').addEventListener('click', openUpdateModal);
   $('#search').addEventListener('input', (e) => { query = e.target.value; applyFilter(); });
 
@@ -598,7 +679,13 @@
     if (busy || document.querySelector('.overlay:not(.closing)') || Date.now() - lastFocusRefresh < 1500) return;
     lastFocusRefresh = Date.now();
     refresh().catch(() => {});
+    if (probeData && Date.now() - Date.parse(probeData.at) > 20000) runProbe(false);
   });
+
+  // Mientras la ventana está a la vista, se vuelve a comprobar cada 45 s
+  setInterval(() => {
+    if (!document.hidden && !busy && !document.querySelector('.overlay:not(.closing)')) runProbe(false);
+  }, 45000);
 
   window.api.onUpdate((u) => {
     update = u;
