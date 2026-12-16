@@ -1,7 +1,7 @@
 {
   "name": "inter-ip",
   "productName": "Inter-IP",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Selector de kits: activa o desactiva a qué kit te conectas editando el archivo hosts.",
   "main": "boot.js",
   "author": "Equipo Inter-IP",
@@ -27,11 +27,26 @@
     "appId": "com.interip.app",
     "productName": "Inter-IP",
     "copyright": "Inter-IP",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["boot.js", "boot-state.js", "package.json", "src/**/*"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "boot.js",
+      "boot-state.js",
+      "package.json",
+      "src/**/*"
+    ],
     "asar": true,
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "requestedExecutionLevel": "requireAdministrator",
       "icon": "build/icon.png"
     },
@@ -45,14 +60,25 @@
       "artifactName": "Inter-IP-Setup.${ext}"
     },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "category": "public.app-category.developer-tools",
       "artifactName": "Inter-IP-mac-${arch}.${ext}",
       "identity": null,
       "icon": "build/icon.png"
     },
     "linux": {
-      "target": ["AppImage", "deb"],
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "category": "Network",
       "artifactName": "Inter-IP-linux.${ext}",
       "icon": "build/icon.png",
