@@ -571,6 +571,10 @@
   $('#btnAdd').addEventListener('click', () => kitModal(null));
   $('#btnAddEmpty').addEventListener('click', () => kitModal(null));
   $('#btnSettings').addEventListener('click', openSettings);
+  $('#btnPortal').addEventListener('click', async () => {
+    const r = await window.api.openPortal();
+    if (r && r.ok === false) toast('No se pudo abrir el navegador.', 'error');
+  });
   $('#updatePill').addEventListener('click', openUpdateModal);
   $('#search').addEventListener('input', (e) => { query = e.target.value; applyFilter(); });
 

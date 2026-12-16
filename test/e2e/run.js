@@ -224,6 +224,20 @@ test('un kit de una sola línea sin nombre (OpenVPN) se reconoce, se activa y se
   } finally { await t.close(); }
 });
 
+test('el botón de la nube abre u.com en el navegador predeterminado', async () => {
+  const t = await launch();
+  try {
+    const { page } = t;
+    // se reemplaza la apertura real del navegador por un registro
+    await t.app.evaluate(({ shell }) => { global.__opened = []; shell.openExternal = async (u) => { global.__opened.push(u); }; });
+    await page.click('#btnPortal');
+    await page.waitForFunction(() => true);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await t.app.evaluate(() => global.__opened), ['http://u.com']);
+    await shot(page, '18-boton-nube');
+  } finally { await t.close(); }
+});
+
 test('sin kits muestra la pantalla de bienvenida y permite crear el primero', async () => {
   // hosts sin kits propios; el bloque de Docker no debe confundirse con un kit
   const t = await launch({ hosts: '# Added by Docker Desktop\n192.168.65.2 host.docker.internal\n# End of section\n127.0.0.1 localhost\n' });

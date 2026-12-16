@@ -1,7 +1,7 @@
 {
   "name": "inter-ip",
   "productName": "Inter-IP",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "Selector de kits: activa o desactiva a qué kit te conectas editando el archivo hosts.",
   "main": "boot.js",
   "author": "Equipo Inter-IP",

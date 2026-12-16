@@ -26,6 +26,9 @@ module.exports = {
   /** Dónde descargar el instalador completo (cuando una actualización pide una cáscara más nueva). */
   installersPage: `${base}/tag/installers`,
 
+  /** Portal al que se entra una vez conectado a un kit (botón de la nube). */
+  portalUrl: 'http://u.com',
+
   /** Llave pública para verificar que las actualizaciones las firmó el equipo. */
   publicKeyPem: require('./core/pubkey'),
 };

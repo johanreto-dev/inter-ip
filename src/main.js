@@ -167,6 +167,8 @@ handle('update:rollback', async () => {
 handle('update:restart', async () => { app.relaunch(); app.exit(0); return { ok: true }; });
 handle('update:shellPage', async () => { shell.openExternal(config.installersPage); return { ok: true }; });
 
+// Abre el portal en el navegador predeterminado. La dirección es fija (no viene de la pantalla).
+handle('app:openPortal', async () => { await shell.openExternal(config.portalUrl); return { ok: true }; });
 handle('app:openHosts', async () => { shell.showItemInFolder(system.hostsPath()); return { ok: true }; });
 handle('app:openBackups', async () => {
   require('fs').mkdirSync(backupDir, { recursive: true });
