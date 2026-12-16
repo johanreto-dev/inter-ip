@@ -1,0 +1,72 @@
+name: Publicar actualización
+
+# ► ESTE ES EL "BOTÓN":  pestaña Actions > "Publicar actualización" > Run workflow.
+#
+#   canal = beta     Solo la reciben quienes eligieron "Beta" en Ajustes (tus pruebas).
+#                    Ejecútalo desde la rama en la que estés trabajando (p. ej. "dev").
+#   canal = stable   La reciben TODOS los del equipo. Ejecútalo desde "main" cuando esté lista.
+#
+# Las laptops detectan la versión nueva solas (al abrir la app y cada 30 minutos) y avisan con un botón "Actualizar".
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Canal de publicación"
+        type: choice
+        options: [beta, stable]
+        default: beta
+      notes:
+        description: "Qué cambió (se muestra al equipo antes de actualizar)"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Pruebas de la lógica
+        run: npm test
+
+      - name: Construir y firmar la actualización
+        id: build
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          test -n "$RELEASE_SIGNING_KEY" || { echo "Falta el secret RELEASE_SIGNING_KEY (ver README)"; exit 1; }
+          node tools/release.js --channel "${{ inputs.channel }}" --notes "$NOTES" --out dist-release
+
+      - name: Publicar versión ESTABLE (la reciben todos)
+        if: inputs.channel == 'stable'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          VERSION="${{ steps.build.outputs.version }}"
+          gh release delete "v$VERSION" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "v$VERSION" dist-release/* --title "Inter-IP $VERSION" \
+            --notes "${NOTES:-Versión $VERSION}" --latest --target "${{ github.sha }}"
+
+      - name: Publicar versión BETA (solo quien eligió el canal Beta)
+        if: inputs.channel == 'beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          VERSION="${{ steps.build.outputs.version }}"
+          gh release delete beta --cleanup-tag --yes 2>/dev/null || true
+          gh release create beta dist-release/* --title "Beta (${VERSION})" \
+            --notes "${NOTES:-Versión de pruebas $VERSION}" --prerelease --latest=false --target "${{ github.sha }}"

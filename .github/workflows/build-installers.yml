@@ -1,0 +1,65 @@
+name: Crear instaladores
+
+# Crea los instaladores de Windows, Mac y Linux y los deja en el lanzamiento "installers".
+# Solo hace falta al inicio (para pasarle el instalador al equipo) o cuando cambie algo de la "cáscara"
+# (boot.js, boot-state.js, la versión de Electron). Las actualizaciones normales NO lo necesitan.
+#
+#   Actions > "Crear instaladores" > Run workflow
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win
+          - os: macos-latest
+            args: --mac
+          - os: ubuntu-latest
+            args: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-${{ matrix.os }}
+          path: |
+            dist/Inter-IP-Setup.exe
+            dist/Inter-IP-mac-*.dmg
+            dist/Inter-IP-linux.AppImage
+            dist/Inter-IP-linux.deb
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publicar en el lanzamiento "installers"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view installers >/dev/null 2>&1 || \
+            gh release create installers --title "Instaladores" --prerelease --latest=false \
+              --notes "Instaladores de Inter-IP para Windows, Mac y Linux. Se actualizan solos después con el botón de la app."
+          gh release upload installers installers/* --clobber

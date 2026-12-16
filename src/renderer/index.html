@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inter-IP</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="8" cy="9" r="3.2"/><circle cx="24" cy="7" r="3.2"/><circle cx="16" cy="24" r="3.2"/>
+            <path d="M10.7 10.2 21.3 8M9.6 11.7 14.4 21.2M22.2 9.8 17.8 21.2"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Inter-IP <span id="betaTag" class="tag tag-beta" hidden>BETA</span></h1>
+          <p>Conexión a kits</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="updatePill" class="pill pill-update" type="button" hidden></button>
+        <button id="btnSettings" class="icon-btn" type="button" aria-label="Ajustes" title="Ajustes">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="content">
+      <section id="statusCard" class="status-card" aria-live="polite"></section>
+
+      <section class="toolbar">
+        <div class="toolbar-title">
+          <h2>Mis kits</h2>
+          <span id="kitCount" class="count"></span>
+        </div>
+        <label class="search">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="search" type="search" placeholder="Buscar kit, IP o dominio" autocomplete="off" spellcheck="false">
+          <kbd>/</kbd>
+        </label>
+        <button id="btnAdd" class="btn btn-primary" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Nuevo kit
+        </button>
+      </section>
+
+      <div id="banner" class="banner" hidden></div>
+
+      <ul id="kitList" class="kit-list"></ul>
+
+      <div id="noResults" class="empty small" hidden>
+        <p class="empty-title">Sin resultados</p>
+        <p class="empty-text">Ningún kit coincide con tu búsqueda.</p>
+      </div>
+
+      <div id="empty" class="empty" hidden>
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>
+        </div>
+        <p class="empty-title">Todavía no tienes kits</p>
+        <p class="empty-text">Agrega el primero con su IP y sus dominios, y actívalo con un clic.</p>
+        <button id="btnAddEmpty" class="btn btn-primary" type="button">Agregar mi primer kit</button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span id="hostsPath" class="mono"></span>
+      <span id="footVersion"></span>
+    </footer>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="modalRoot"></div>
+  <script src="app.js"></script>
+</body>
+</html>

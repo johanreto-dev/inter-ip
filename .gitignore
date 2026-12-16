@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-release/
+dist-test/
+.secrets/
+*.pem
+test/e2e/shots/
+legacy-windows/*.exe
