@@ -22,6 +22,10 @@ Funciona en **Windows, macOS y Linux** y se **actualiza sola** cuando publicas u
 La app lee tu `hosts` tal como está: cada bloque `#Nombre` seguido de líneas con IP es un kit
 (comentadas = apagado, sin comentar = activo). Lo demás del archivo no se toca.
 
+Si un bloque **no tiene nombre** (por ejemplo una sola línea `#100.116.116.69 dominio1 dominio2…`), también se muestra
+como kit, llamado `Kit <IP>`. Se puede activar igual, y con el lápiz le pones un nombre. Las líneas del sistema
+(`127.0.0.1 localhost`, bloques de Docker, WSL, etc.) nunca se toman como kits.
+
 **Respaldos:** antes de cada cambio se guarda una copia del `hosts` (Ajustes › Abrir respaldos).
 La primera copia, `hosts.original`, nunca se sobrescribe.
 

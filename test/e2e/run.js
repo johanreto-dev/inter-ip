@@ -100,7 +100,7 @@ test('desplegar dominios y copiar la IP', async () => {
     const c = card(page, 'CRFA Antioquia');
     await c.locator('.kit-row').click({ position: { x: 300, y: 20 } });
     await c.locator('.chip').first().waitFor();
-    assert.equal(await c.locator('.chip').count(), 3);
+    assert.equal(await c.locator('.chip').count(), 7, 'un chip por dominio, aunque varios compartan línea');
     await shot(page, '03-dominios');
     await c.locator('[data-action="copy"]').click();
     const copied = await t.app.evaluate(({ clipboard }) => clipboard.readText());
@@ -196,6 +196,31 @@ test('borrar pide confirmación: cancelar no borra, confirmar sí', async () => 
     await card(page, 'CRFA Nueva Esperanza').waitFor({ state: 'detached' });
     assert.deepEqual(H.parseKits(t.read()).map((k) => k.name), ['CRFA Antioquia']);
     assert.ok(t.read().includes('127.0.0.1 miapp.local'));
+  } finally { await t.close(); }
+});
+
+test('un kit de una sola línea sin nombre (OpenVPN) se reconoce, se activa y se puede nombrar', async () => {
+  const line = '100.116.116.69 ucursos.com cordilleraazul.uayki.com ucursos.uayki.com mundo.uayki.com u.com';
+  const t = await launch({ hosts: `127.0.0.1 localhost\n# Added by Docker Desktop\n192.168.65.2 host.docker.internal\n# End of section\n\n#${line}\n` });
+  try {
+    const { page } = t;
+    assert.equal(await page.locator('#empty').isVisible(), false, 'no debe pedir crear el primer kit');
+    assert.equal(await page.locator('.kit').count(), 1, 'solo el kit de OpenVPN, no las líneas de sistema ni de Docker');
+    const k = card(page, 'Kit 100.116.116.69');
+    assert.match(await k.innerText(), /5 dominios.*sin nombre/s);
+    await shot(page, '17-kit-sin-nombre');
+
+    await k.locator('[data-action="toggle"]').click();
+    await page.waitForFunction(() => document.querySelector('.kit .switch').getAttribute('aria-checked') === 'true');
+    assert.ok(t.read().includes('\n' + line), 'queda sin # y en la misma línea');
+    assert.ok(t.read().includes('127.0.0.1 localhost'));
+
+    await k.locator('[data-action="edit"]').click();
+    await page.fill('#fName', 'CRFA OpenVPN');
+    await page.click('#fSave');
+    await card(page, 'CRFA OpenVPN').waitFor();
+    assert.match(t.read(), /#CRFA OpenVPN\r?\n100\.116\.116\.69 ucursos\.com/);
+    assert.equal(await card(page, 'CRFA OpenVPN').locator('.badge').isVisible(), true, 'sigue activo después de nombrarlo');
   } finally { await t.close(); }
 });
 

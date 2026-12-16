@@ -94,7 +94,7 @@ async function applyUpdate(version) {
 
 async function snapshot() {
   const text = await system.readHosts();
-  const kits = hosts.parseKits(text).map((k) => ({ name: k.name, ip: k.ip, active: k.active, domains: k.domains }));
+  const kits = hosts.parseKits(text).map((k) => ({ name: k.name, unnamed: k.unnamed, ip: k.ip, active: k.active, domains: k.domains }));
   const direct = await system.canWriteDirect();
   return {
     kits,

@@ -124,7 +124,7 @@
     const main = active[0];
     const title = active.length === 1 ? esc(main.name) : `${active.length} kits activos`;
     const sub = active.length === 1
-      ? `<span class="mono">${esc(main.ip)}</span> · ${plural(main.domains.length, 'dominio', 'dominios')}`
+      ? `<span class="mono">${esc(main.ip)}</span> · ${plural(domainList(main).length, 'dominio', 'dominios')}`
       : esc(active.map((k) => k.name).join(', '));
     card.className = 'status-card connected';
     card.innerHTML = `
@@ -137,6 +137,8 @@
       <button class="btn" id="btnDisconnect" type="button">Desconectar</button>`;
   }
 
+  // Cada línea del hosts puede traer varios dominios separados por espacio: se cuentan uno por uno
+  const domainList = (k) => k.domains.join(' ').split(/\s+/).filter(Boolean);
   const cardSig = (k) => `${k.name}|${k.ip}|${k.domains.join('\n')}`;
 
   function cardHtml(k) {
@@ -164,12 +166,12 @@
     const sw = $('.switch', li);
     sw.setAttribute('aria-checked', String(k.active));
     $('.badge', li).hidden = !k.active;
-    $('.kit-meta', li).textContent = `${plural(k.domains.length, 'dominio', 'dominios')}${k.active ? ' · conectado' : ''}`;
+    $('.kit-meta', li).textContent = `${plural(domainList(k).length, 'dominio', 'dominios')}${k.active ? ' · conectado' : ''}${k.unnamed ? ' · sin nombre en el hosts (edítalo para nombrarlo)' : ''}`;
     if (li.dataset.sig !== cardSig(k)) {
       li.dataset.sig = cardSig(k);
       $('.kit-name', li).textContent = k.name;
       $('.kit-ip', li).textContent = k.ip;
-      $('.kit-domains', li).innerHTML = k.domains.map((d) => `<span class="chip">${esc(d)}</span>`).join('');
+      $('.kit-domains', li).innerHTML = domainList(k).map((d) => `<span class="chip">${esc(d)}</span>`).join('');
     }
   }
 
@@ -308,7 +310,7 @@
     if (!k) return;
     const ok = await confirmModal({
       title: '¿Seguro que quieres borrar este kit?',
-      body: `Se quitará <b>${esc(k.name)}</b> (${esc(k.ip)}) y sus ${plural(k.domains.length, 'dominio', 'dominios')} del archivo hosts.\n\nSe guarda una copia de respaldo antes de borrar.`,
+      body: `Se quitará <b>${esc(k.name)}</b> (${esc(k.ip)}) y sus ${plural(domainList(k).length, 'dominio', 'dominios')} del archivo hosts.\n\nSe guarda una copia de respaldo antes de borrar.`,
       confirmText: 'Sí, borrar',
     });
     if (!ok) return;

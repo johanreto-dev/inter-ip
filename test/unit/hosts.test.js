@@ -148,6 +148,73 @@ test('plantilla de dominios viene del primer kit', () => {
   assert.equal(H.domainTemplate(''), '');
 });
 
+// --- Kits sin nombre (una sola línea "#IP dominios...", como los de OpenVPN) ---
+
+const OVPN = '#100.116.116.69 ucursos.com cordilleraazul.uayki.com mundo.uayki.com u.com uadmin.com';
+const SYS = '127.0.0.1 localhost\n# Added by Docker Desktop\n192.168.65.2 host.docker.internal\n# End of section\n';
+
+test('un kit de una sola línea sin nombre se reconoce, con la IP por nombre', () => {
+  const kits = H.parseKits(`${SYS}\n${OVPN}\n`);
+  assert.equal(kits.length, 1);
+  assert.equal(kits[0].name, 'Kit 100.116.116.69');
+  assert.equal(kits[0].unnamed, true);
+  assert.equal(kits[0].active, false);
+  assert.equal(kits[0].ip, '100.116.116.69');
+  assert.equal(kits[0].domains.join(' ').split(/\s+/).length, 5);
+});
+
+test('activar y desactivar un kit sin nombre solo toca su línea', () => {
+  const text = `${SYS}\n${OVPN}\n`;
+  const on = H.setActive(text, 'Kit 100.116.116.69', true, true).text;
+  assert.equal(on, text.replace('#100.116.116.69', '100.116.116.69'));
+  assert.equal(H.parseKits(on)[0].active, true);
+  assert.equal(H.deactivateAll(on).text, text);
+});
+
+test('kits con nombre y sin nombre conviven; con activar uno se apagan los otros', () => {
+  const text = `#CRFA Antioquia\n100.87.206.84 a.com b.com\n\n${OVPN}\n`;
+  assert.deepEqual(H.parseKits(text).map((k) => k.name), ['CRFA Antioquia', 'Kit 100.116.116.69']);
+  const r = H.setActive(text, 'Kit 100.116.116.69', true, true).text;
+  assert.deepEqual(state(r), { 'CRFA Antioquia': false, 'Kit 100.116.116.69': true });
+});
+
+test('líneas seguidas con IPs distintas son kits distintos; con la misma IP, el mismo', () => {
+  const t = '#10.8.0.1 a.com\n#10.8.0.1 b.com\n#10.8.0.2 c.com\n';
+  const kits = H.parseKits(t);
+  assert.deepEqual(kits.map((k) => k.name), ['Kit 10.8.0.1', 'Kit 10.8.0.2']);
+  assert.equal(kits[0].index.length, 2);
+});
+
+test('dos bloques sin nombre con la misma IP reciben nombres distintos', () => {
+  const t = '#10.8.0.1 a.com\n\n#10.8.0.2 z.com\n\n#10.8.0.1 b.com\n';
+  assert.deepEqual(H.parseKits(t).map((k) => k.name), ['Kit 10.8.0.1', 'Kit 10.8.0.2', 'Kit 10.8.0.1 (2)']);
+});
+
+test('editar un kit sin nombre le pone nombre y conserva si estaba activo', () => {
+  const text = `127.0.0.1 localhost\n\n100.116.116.69 a.com b.com\n`;
+  const r = H.updateKit(text, 'Kit 100.116.116.69', { name: 'CRFA Antioquia', ip: '100.116.116.69', domains: 'a.com b.com' });
+  assert.equal(r.error, undefined);
+  assert.equal(r.text, `127.0.0.1 localhost\n\n#CRFA Antioquia\n100.116.116.69 a.com b.com\n`);
+  assert.deepEqual(state(r.text), { 'CRFA Antioquia': true });
+});
+
+test('borrar un kit sin nombre quita solo su línea', () => {
+  const text = `127.0.0.1 localhost\n\n${OVPN}\n\n#Otro\n#1.2.3.4 x.com\n`;
+  const r = H.removeKit(text, 'Kit 100.116.116.69');
+  assert.equal(r.text, `127.0.0.1 localhost\n\n#Otro\n#1.2.3.4 x.com\n`);
+});
+
+test('los ejemplos del hosts de Windows y las líneas del sistema no cuentan como kits', () => {
+  const win = [
+    '# Copyright (c) 1993-2009 Microsoft Corp.', '#', '# For example:', '#',
+    '#      102.54.94.97     rhino.acme.com          # source server',
+    '#       38.25.63.10     x.acme.com              # x client host', '',
+    '# localhost name resolution is handled within DNS itself.',
+    '#\t127.0.0.1       localhost', '#\t::1             localhost', '127.0.0.1 localhost', '255.255.255.255 broadcasthost',
+  ].join('\n');
+  assert.deepEqual(H.parseKits(win), []);
+});
+
 test('no toma como kits los bloques que escriben Docker, WSL y similares', () => {
   const t = [
     '# Added by Docker Desktop', '192.168.65.2 host.docker.internal', '192.168.65.2 gateway.docker.internal', '# End of section',
