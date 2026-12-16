@@ -204,6 +204,19 @@ test('borrar un kit sin nombre quita solo su línea', () => {
   assert.equal(r.text, `127.0.0.1 localhost\n\n#Otro\n#1.2.3.4 x.com\n`);
 });
 
+test('el bloque que escribe Tailscale (con sus equipos .ts.net) no cuenta como kits', () => {
+  const t = [
+    '#CRFA Antioquia', '#100.87.206.84 a.uayki.com', '',
+    '# TailscaleHostsSectionStart', '# This section contains MagicDNS hosts.', '# Do not edit by hand.', '',
+    '#100.70.162.82 desktop-92270u3.pangolin-pollux.ts.net.',
+    '100.124.238.103 desktop-9o5fn31.pangolin-pollux.ts.net.',
+    '#100.92.32.9 otro-equipo-sin-ts-net',   // dentro de la sección: tampoco es un kit
+    '', '# TailscaleHostsSectionEnd', '',
+    '#100.1.1.1 fuera.uayki.com',           // después de la sección sí es un bloque sin nombre
+  ].join('\n');
+  assert.deepEqual(H.parseKits(t).map((k) => k.name), ['CRFA Antioquia', 'Kit 100.1.1.1']);
+});
+
 test('los ejemplos del hosts de Windows y las líneas del sistema no cuentan como kits', () => {
   const win = [
     '# Copyright (c) 1993-2009 Microsoft Corp.', '#', '# For example:', '#',
