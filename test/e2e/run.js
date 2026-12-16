@@ -1,4 +1,6 @@
-'use strict';
+﻿'use strict';
+// La versión instalada en las pruebas es la del proyecto; las "actualizaciones" de prueba usan 9.x para ser siempre más nuevas.
+const BASE_RX = new RegExp(require('../../src/version.json').version.replace(/\./g, '\\.'));
 /**
  * Pruebas de extremo a extremo: abren la app real y la manejan como un usuario.
  * Uso: npm run test:e2e
@@ -175,7 +177,8 @@ test('borrar pide confirmación: cancelar no borra, confirmar sí', async () => 
     await page.locator('#cfOk').waitFor();
     assert.match(await page.locator('.confirm').innerText(), /Seguro que quieres borrar este kit/i);
     assert.match(await page.locator('.confirm').innerText(), /CRFA Nueva Esperanza/);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'cfCancel', 'el foco empieza en Cancelar');
+    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'cfCancel', null, { timeout: 2000 })
+      .catch(() => { throw new Error('el foco debe empezar en Cancelar'); });
     await shot(page, '06-confirmar-borrado');
     await page.click('#cfCancel');
     await page.locator('.overlay').waitFor({ state: 'detached' });
@@ -269,14 +272,14 @@ test('ventana angosta: la lista sigue ordenada', async () => {
 
 test('actualización: aparece el aviso, se instala y la app arranca con la versión nueva', async () => {
   await withUpdateServer(async ({ publish, env }) => {
-    await publish('stable', '2.1.0', { notes: 'Mejoras de prueba\n- Se ve más bonito' });
+    await publish('stable', '9.0.0', { notes: 'Mejoras de prueba\n- Se ve más bonito' });
     const t = await launch({ env });
     let userData;
     try {
       const { page } = t;
       userData = t.userData;
       await page.locator('#updatePill:not([hidden])').waitFor({ timeout: 10000 });
-      assert.match(await page.locator('#updatePill').innerText(), /2\.1\.0/);
+      assert.match(await page.locator('#updatePill').innerText(), /9\.0\.0/);
       await shot(page, '12-aviso-actualizacion');
       await page.click('#updatePill');
       await page.locator('#updGo').waitFor();
@@ -285,15 +288,15 @@ test('actualización: aparece el aviso, se instala y la app arranca con la versi
       await page.click('#updGo');
       await page.locator('.modal h3', { hasText: /reiniciando/i }).waitFor({ timeout: 15000 });
       const st = bootState.load(userData);
-      assert.equal(st.current.version, '2.1.0');
+      assert.equal(st.current.version, '9.0.0');
       assert.ok(fs.existsSync(st.current.file));
     } finally { await t.close(); }
 
     // Segundo arranque (como después del reinicio): debe cargar el código descargado
     const t2 = await launch({ userData, env });
     try {
-      await t2.page.waitForFunction(() => /2\.1\.0/.test(document.querySelector('#footVersion').textContent));
-      assert.match(await t2.page.locator('#footVersion').innerText(), /2\.1\.0.*actualizada/);
+      await t2.page.waitForFunction(() => /9\.0\.0/.test(document.querySelector('#footVersion').textContent));
+      assert.match(await t2.page.locator('#footVersion').innerText(), /9\.0\.0.*actualizada/);
       assert.equal(await t2.page.locator('#updatePill').isVisible(), false, 'ya está al día');
       await t2.page.waitForTimeout(500);
       assert.equal(bootState.load(userData).pending, null, 'la app confirmó que cargó bien');
@@ -310,7 +313,7 @@ test('actualización: aparece el aviso, se instala y la app arranca con la versi
 
     const t3 = await launch({ userData, env });
     try {
-      assert.match(await t3.page.locator('#footVersion').innerText(), /2\.0\.0/);
+      assert.match(await t3.page.locator('#footVersion').innerText(), BASE_RX);
       await t3.page.waitForTimeout(1500);
       assert.equal(await t3.page.locator('#updatePill').isVisible(), false, 'no vuelve a ofrecer la versión que se dejó');
     } finally { await t3.close(); }
@@ -324,7 +327,7 @@ test('una actualización que no abre se descarta sola y la app sigue funcionando
     const copy = (a, b) => { fs.mkdirSync(b, { recursive: true }); for (const e of fs.readdirSync(a, { withFileTypes: true })) { const x = path.join(a, e.name), y = path.join(b, e.name); e.isDirectory() ? copy(x, y) : fs.copyFileSync(x, y); } };
     copy(path.join(root, 'src'), broken);
     fs.appendFileSync(path.join(broken, 'main.js'), "\nthrow new Error('versión rota a propósito');\n");
-    await publish('stable', '2.1.0', { srcDir: broken });
+    await publish('stable', '9.0.0', { srcDir: broken });
 
     const t = await launch({ env });
     let userData;
@@ -339,13 +342,13 @@ test('una actualización que no abre se descarta sola y la app sigue funcionando
     // Arranque con la versión rota: la app se cierra sola y la marca como mala (en uso real se reinicia sola)
     await assert.rejects(() => launch({ userData, env }), 'la versión rota no debe llegar a abrir ventana');
     const st = bootState.load(userData);
-    assert.deepEqual(st.bad, ['2.1.0']);
+    assert.deepEqual(st.bad, ['9.0.0']);
     assert.equal(st.current, null);
 
     // Siguiente arranque: vuelve a la versión del instalador y todo funciona
     const t2 = await launch({ userData, env });
     try {
-      assert.match(await t2.page.locator('#footVersion').innerText(), /2\.0\.0/);
+      assert.match(await t2.page.locator('#footVersion').innerText(), BASE_RX);
       assert.equal(await t2.page.locator('.kit').count(), 2, 'la app funciona con la versión del instalador');
       await t2.page.waitForTimeout(1500);
       assert.equal(await t2.page.locator('#updatePill').isVisible(), false, 'no se vuelve a ofrecer la versión que falló');
@@ -355,7 +358,7 @@ test('una actualización que no abre se descarta sola y la app sigue funcionando
 
 test('una actualización con firma falsa se rechaza y avisa', async () => {
   await withUpdateServer(async ({ publish, env }) => {
-    await publish('stable', '2.1.0');
+    await publish('stable', '9.0.0');
     const other = crypto.generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' });
     const t = await launch({ env: Object.assign({}, env, { INTERIP_TEST_PUBKEY: other }) });
     try {
@@ -373,7 +376,7 @@ test('una actualización con firma falsa se rechaza y avisa', async () => {
 test('canal beta: ofrece la beta y el canal estable no', async () => {
   await withUpdateServer(async ({ publish, env }) => {
     await publish('stable', '2.0.0');
-    await publish('beta', '2.2.0', { build: '3', notes: 'Solo para pruebas' });
+    await publish('beta', '9.1.0', { build: '3', notes: 'Solo para pruebas' });
     const t = await launch({ env });
     try {
       const { page } = t;
@@ -382,7 +385,7 @@ test('canal beta: ofrece la beta y el canal estable no', async () => {
       await page.click('#btnSettings');
       await page.click('button[data-set="channel"][data-value="beta"]');
       await page.locator('#updatePill:not([hidden])').waitFor({ timeout: 10000 });
-      assert.match(await page.locator('#updatePill').innerText(), /2\.2\.0-beta\.3/);
+      assert.match(await page.locator('#updatePill').innerText(), /9\.1\.0-beta\.3/);
       await page.waitForTimeout(300);
       await shot(page, '16-canal-beta');
     } finally { await t.close(); }

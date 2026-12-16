@@ -1,4 +1,5 @@
-'use strict';
+﻿'use strict';
+const BASE_RX = new RegExp(require('../../src/version.json').version.replace(/\./g, '\\.'));
 /**
  * Prueba la app YA EMPAQUETADA (como la recibe el equipo), con actualizaciones firmadas con la llave real.
  *   1) npx electron-builder --win --dir "-c.win.requestedExecutionLevel=asInvoker" "-c.directories.output=dist-test"
@@ -23,7 +24,7 @@ test('empaquetada: abre, lee el hosts y avisa que falta configurar el repositori
   const t = await launch({ packagedExe: exe });
   try {
     assert.equal(await t.page.locator('.kit').count(), 2);
-    assert.match(await t.page.locator('#footVersion').innerText(), /2\.0\.0/);
+    assert.match(await t.page.locator('#footVersion').innerText(), BASE_RX);
     await t.page.click('#btnSettings');
     await t.page.locator('#sCheck').waitFor();
     assert.match(await t.page.locator('.modal').innerText(), /aún no están configuradas/);
@@ -33,7 +34,7 @@ test('empaquetada: abre, lee el hosts y avisa que falta configurar el repositori
 
 test('empaquetada: actualización firmada con la llave real -> instala, arranca y vuelve atrás', async () => {
   await withUpdateServer(async ({ publish, env }) => {
-    await publish('stable', '2.1.0', { notes: 'Prueba con la app empaquetada' });
+    await publish('stable', '9.0.0', { notes: 'Prueba con la app empaquetada' });
     const t = await launch({ packagedExe: exe, env });
     const userData = t.userData;
     try {
@@ -41,12 +42,12 @@ test('empaquetada: actualización firmada con la llave real -> instala, arranca 
       await t.page.click('#updatePill');
       await t.page.click('#updGo');
       await t.page.locator('.modal h3', { hasText: /reiniciando/i }).waitFor({ timeout: 20000 });
-      assert.equal(bootState.load(userData).current.version, '2.1.0');
+      assert.equal(bootState.load(userData).current.version, '9.0.0');
     } finally { await t.close(); }
 
     const t2 = await launch({ packagedExe: exe, userData, env });
     try {
-      await t2.page.waitForFunction(() => /2\.1\.0/.test(document.querySelector('#footVersion').textContent));
+      await t2.page.waitForFunction(() => /9\.0\.0/.test(document.querySelector('#footVersion').textContent));
       assert.match(await t2.page.locator('#footVersion').innerText(), /actualizada/);
       assert.equal(await t2.page.locator('.kit').count(), 2);
       await t2.page.waitForTimeout(600);
@@ -60,7 +61,7 @@ test('empaquetada: actualización firmada con la llave real -> instala, arranca 
 
     const t3 = await launch({ packagedExe: exe, userData, env });
     try {
-      assert.match(await t3.page.locator('#footVersion').innerText(), /2\.0\.0/);
+      assert.match(await t3.page.locator('#footVersion').innerText(), BASE_RX);
     } finally { await t3.close(); }
   }, { real: true });
 });
@@ -71,7 +72,7 @@ test('empaquetada: una actualización rota se descarta y la app sigue sirviendo'
     const copy = (a, b) => { fs.mkdirSync(b, { recursive: true }); for (const e of fs.readdirSync(a, { withFileTypes: true })) { const x = path.join(a, e.name), y = path.join(b, e.name); if (e.isDirectory()) copy(x, y); else fs.copyFileSync(x, y); } };
     copy(path.join(root, 'src'), broken);
     fs.appendFileSync(path.join(broken, 'main.js'), "\nthrow new Error('rota a propósito');\n");
-    await publish('stable', '2.1.0', { srcDir: broken });
+    await publish('stable', '9.0.0', { srcDir: broken });
     const t = await launch({ packagedExe: exe, env });
     const userData = t.userData;
     try {
@@ -81,10 +82,10 @@ test('empaquetada: una actualización rota se descarta y la app sigue sirviendo'
       await t.page.locator('.modal h3', { hasText: /reiniciando/i }).waitFor({ timeout: 20000 });
     } finally { await t.close(); }
     await assert.rejects(() => launch({ packagedExe: exe, userData, env }));
-    assert.deepEqual(bootState.load(userData).bad, ['2.1.0']);
+    assert.deepEqual(bootState.load(userData).bad, ['9.0.0']);
     const t3 = await launch({ packagedExe: exe, userData, env });
     try {
-      assert.match(await t3.page.locator('#footVersion').innerText(), /2\.0\.0/);
+      assert.match(await t3.page.locator('#footVersion').innerText(), BASE_RX);
       assert.equal(await t3.page.locator('.kit').count(), 2);
     } finally { await t3.close(); }
   }, { real: true });
@@ -93,7 +94,7 @@ test('empaquetada: una actualización rota se descarta y la app sigue sirviendo'
 test('empaquetada: una actualización firmada con OTRA llave se rechaza', async () => {
   const crypto = require('crypto');
   await withUpdateServer(async ({ publish, env }) => {
-    await publish('stable', '2.1.0');            // firmada con una llave de prueba, no con la real
+    await publish('stable', '9.0.0');            // firmada con una llave de prueba, no con la real
     const t = await launch({ packagedExe: exe, env: Object.assign({}, env) });
     try {
       await t.page.locator('#updatePill:not([hidden])').waitFor({ timeout: 15000 });
